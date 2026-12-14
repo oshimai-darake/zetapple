@@ -201,7 +201,9 @@ textarea.input{min-height:110px;resize:vertical;line-height:1.6}
 .badge-approved{background:var(--green-100);color:var(--green-900)}
 .badge-rejected{background:#fdf0f0;color:#8c2f2f}
 .badge-unread{background:var(--green-900);color:#fff}
-.mini-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.mini-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.check-label{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--ink-soft);cursor:pointer;padding:6px 2px}
+.check-label input{width:20px;height:20px;accent-color:var(--green-900)}
 .empty-box{text-align:center;padding:48px 16px;color:var(--ink-soft)}
 .empty-box .big{font-size:17px;font-weight:800;color:var(--ink);margin-bottom:8px}
 

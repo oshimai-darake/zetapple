@@ -1321,6 +1321,49 @@ async function adminCardList(client, content, status, refresh) {
     return;
   }
   const wrap = el("div", "list");
+  const checks = [];
+  if (status === "pending") {
+    const bar = el("div", "mini-actions");
+    const all = el("button", "btn btn-ghost btn-sm", "すべて選択");
+    all.type = "button";
+    all.addEventListener("click", () => {
+      const target = checks.some((c) => !c.box.checked);
+      for (const c of checks) c.box.checked = target;
+      updateBulk();
+    });
+    const bulk = el("button", "btn btn-green btn-sm", "選択したカードを一括承認");
+    bulk.type = "button";
+    bulk.disabled = true;
+    const updateBulk = () => {
+      const n = checks.filter((c) => c.box.checked).length;
+      bulk.disabled = n === 0;
+      bulk.textContent = n ? `選択した${n}件を一括承認` : "選択したカードを一括承認";
+    };
+    bulk.addEventListener("click", async () => {
+      const selected = checks.filter((c) => c.box.checked);
+      if (!selected.length) return;
+      bulk.disabled = true;
+      let done = 0;
+      for (const c of selected) {
+        try {
+          await rpc("zet_admin_moderate", {
+            p_id: c.row.id, p_revision: c.row.revision,
+            p_status: "approved", p_reason: "",
+          }, client);
+          done++;
+        } catch { /* 失敗分は残して再読み込みで確認 */ }
+      }
+      toast(done === selected.length
+        ? `${done}件を承認したよ`
+        : `${done}件承認、${selected.length - done}件は失敗したよ`);
+      refresh();
+    });
+    bar.appendChild(all);
+    bar.appendChild(bulk);
+    wrap.appendChild(bar);
+    wrap.dataset.updateBulk = "1";
+    wrap._updateBulk = updateBulk;
+  }
   for (const row of list) {
     const card = {
       id: row.id, url: row.url, title: row.title, author: row.author,
@@ -1343,6 +1386,14 @@ async function adminCardList(client, content, status, refresh) {
       } catch (e) { toast(e.message); btn.disabled = false; }
     };
     if (status === "pending") {
+      const label = el("label", "check-label");
+      const box = el("input");
+      box.type = "checkbox";
+      box.addEventListener("change", () => wrap._updateBulk && wrap._updateBulk());
+      label.appendChild(box);
+      label.appendChild(document.createTextNode(" 一括承認に含める"));
+      actions.appendChild(label);
+      checks.push({ row, box });
       const approve = el("button", "btn btn-green btn-sm", "承認");
       approve.type = "button";
       approve.addEventListener("click", () => moderate("approved", approve));
