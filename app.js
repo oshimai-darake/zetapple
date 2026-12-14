@@ -423,7 +423,7 @@ function startView() {
       if (error) throw error;
       state.user = data.user;
       tabbarEl.hidden = false;
-      if (!localStorage.getItem(ONBOARD_KEY)) location.hash = "#/setup";
+      if (!localStorage.getItem(ONBOARD_KEY)) location.hash = "#/tutorial";
       else route();
     } catch {
       ts.reset();
@@ -441,6 +441,56 @@ function startView() {
   links.appendChild(terms); links.appendChild(admin);
   box.appendChild(links);
   appEl.appendChild(box);
+}
+
+/* ---------------- チュートリアル ---------------- */
+function tutorialView() {
+  clear(appEl);
+  const steps = [
+    { icon: () => ICON.heart(64, "#1b4332", "#1b4332"),
+      title: "物語とマッチする",
+      body: "ゼタップルは、zetaのプロット紹介カードを一枚ずつめくる場所だよ。人ではなく、物語と出会うためのマッチングだね。" },
+    { icon: () => ICON.gift(64),
+      title: "💖 気になる ／ 🎁 包み直す",
+      body: "カードを右へスワイプ（または💖ボタン）で「気になる」。左へスワイプ（または🎁ボタン）は、捨てるんじゃなくて「誰かのために包み直す」だよ。真ん中の⭐はお気に入り。包み直したカードは直近5枚まで遡って変えられるよ。" },
+    { icon: () => ICON.star(64, true),
+      title: "布教返し",
+      body: "気になったカードの持ち主に、自分の公開済みカードを1枚贈れるよ。これが布教返し。届いたかどうかは分からないし、返信もできない。ただ物語を贈り合うだけの場所だよ。まずは好きなタグを選んでみよう。" },
+  ];
+  let idx = 0;
+  const box = el("div", "state-box");
+  const iconBox = el("div");
+  const title = el("h1");
+  const body = el("p", "lead");
+  const dots = el("p", "small");
+  const next = el("button", "btn btn-green btn-block", "つぎへ");
+  next.type = "button";
+  const skip = el("button", "btn btn-ghost btn-block", "スキップ");
+  skip.type = "button";
+  const finish = () => {
+    location.hash = localStorage.getItem(ONBOARD_KEY) ? "#/" : "#/setup";
+  };
+  const paint = () => {
+    clear(iconBox);
+    iconBox.appendChild(steps[idx].icon());
+    title.textContent = steps[idx].title;
+    body.textContent = steps[idx].body;
+    dots.textContent = steps.map((_, i) => (i === idx ? "●" : "○")).join(" ");
+    next.textContent = idx === steps.length - 1 ? "タグを選ぶ" : "つぎへ";
+    skip.hidden = idx === steps.length - 1;
+  };
+  next.addEventListener("click", () => {
+    if (idx < steps.length - 1) { idx += 1; paint(); } else finish();
+  });
+  skip.addEventListener("click", finish);
+  box.appendChild(iconBox);
+  box.appendChild(title);
+  box.appendChild(body);
+  box.appendChild(dots);
+  box.appendChild(next);
+  box.appendChild(skip);
+  appEl.appendChild(box);
+  paint();
 }
 
 /* ---------------- タグ設定（3状態） ---------------- */
@@ -1084,6 +1134,7 @@ async function settingsView() {
     };
     links.appendChild(mkLink("#/favorites", "お気に入り"));
     links.appendChild(mkLink("#/skips", "包み直したカード"));
+    links.appendChild(mkLink("#/tutorial", "あそびかた"));
     links.appendChild(mkLink("#/terms", "利用規約・プライバシー"));
     links.appendChild(mkLink("#/admin", "運営者ログイン"));
     appEl.appendChild(links);
@@ -1449,6 +1500,7 @@ async function route() {
   switch (head) {
     case "": paintTabbar("home"); await homeView(); break;
     case "setup": paintTabbar(""); await setupView(); break;
+    case "tutorial": paintTabbar(""); tutorialView(); break;
     case "skips": paintTabbar("home"); await skipsView(); break;
     case "inbox": paintTabbar("inbox"); await inboxView(); break;
     case "history": paintTabbar("history"); await historyView(); break;
