@@ -220,7 +220,7 @@ function tagsByCategory(tags) {
 }
 
 /* ---------------- カード描画 ---------------- */
-const IMAGE_RE = /^https:\/\/image\.zeta-ai\.io\/plot-cover-image\/[0-9a-fA-F-]{36}\/[0-9a-fA-F-]{36}\.(png|jpg|jpeg|webp)(\?[^\s]*)?$/;
+const IMAGE_RE = /^https:\/\/image\.zeta-ai\.io\/(plot-cover-image|profile-image)\/[0-9a-fA-F-]{36}\/[0-9a-fA-F-]{36}\.(png|jpg|jpeg|webp)(\?[^\s]*)?$/;
 function validImage(url) { return typeof url === "string" && IMAGE_RE.test(url); }
 const PLOT_URL_RE = /^https:\/\/(www\.)?zeta-ai\.io\/(ja|ko|en)\/plots\/[0-9a-fA-F-]{36}\/profile$/;
 
