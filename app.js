@@ -313,7 +313,12 @@ function miniCardElement(card, extra) {
   if (card.author) main.appendChild(el("div", "mini-sub", card.author));
   if (extra && extra.sub) main.appendChild(el("div", "mini-sub", extra.sub));
   main.appendChild(tagChips(card.tags));
-  const comment = el("div", "mini-comment");
+  if (extra && extra.full && card.appearance) {
+    const appearance = el("div", "mini-comment full");
+    appearance.appendChild(renderRichText(card.appearance));
+    main.appendChild(appearance);
+  }
+  const comment = el("div", extra && extra.full ? "mini-comment full" : "mini-comment");
   comment.appendChild(renderRichText(card.comment));
   main.appendChild(comment);
   if (PLOT_URL_RE.test(card.url || "")) {
@@ -1356,7 +1361,7 @@ async function adminCardList(client, content, status, refresh) {
     const node = miniCardElement(card, {
       badge: el("span", "badge badge-" + row.status, STATUS_LABEL[row.status] || row.status),
       sub: "登録 " + fmtDate(row.created_at) + " ・ revision " + row.revision,
-      actions,
+      actions, full: true,
     });
     if (status === "pending") {
       const main = node.querySelector(".mini-main");
