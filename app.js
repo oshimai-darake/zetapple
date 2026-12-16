@@ -318,9 +318,44 @@ function miniCardElement(card, extra) {
     appearance.appendChild(renderRichText(card.appearance));
     main.appendChild(appearance);
   }
+  let appearanceEl = null;
+  if (extra && extra.expandable && card.appearance) {
+    appearanceEl = el("div", "mini-comment full");
+    appearanceEl.appendChild(renderRichText(card.appearance));
+    appearanceEl.hidden = true;
+    main.appendChild(appearanceEl);
+  }
   const comment = el("div", extra && extra.full ? "mini-comment full" : "mini-comment");
   comment.appendChild(renderRichText(card.comment));
   main.appendChild(comment);
+  if (extra && (extra.expandable || extra.favorite)) {
+    const row = el("div", "mini-actions");
+    if (extra.expandable) {
+      const toggle = el("button", "btn btn-ghost btn-sm", "紹介文を全文読む");
+      toggle.type = "button";
+      toggle.addEventListener("click", () => {
+        const open = comment.classList.toggle("full");
+        if (appearanceEl) appearanceEl.hidden = !open;
+        toggle.textContent = open ? "閉じる" : "紹介文を全文読む";
+      });
+      row.appendChild(toggle);
+    }
+    if (extra.favorite && card.id) {
+      const star = el("button", "btn btn-ghost btn-sm");
+      star.type = "button";
+      const paint = () => {
+        star.textContent = isFavorite(card.id) ? "⭐ お気に入り済み" : "☆ お気に入り";
+      };
+      paint();
+      star.addEventListener("click", () => {
+        const on = toggleFavorite(card.id);
+        paint();
+        toast(on ? "お気に入りに追加したよ" : "お気に入りから外したよ");
+      });
+      row.appendChild(star);
+    }
+    main.appendChild(row);
+  }
   if (PLOT_URL_RE.test(card.url || "")) {
     const a = el("a", "read-link", "zetaで読む →");
     a.href = card.url;
@@ -790,7 +825,7 @@ async function inboxView() {
     for (const item of list) {
       const badge = item.read_at ? null : el("span", "badge badge-unread", "未読");
       const node = miniCardElement(item.gift, {
-        badge,
+        badge, expandable: true, favorite: true,
         sub: "「" + (item.source_title || "") + "」への布教返し ・ " + fmtDate(item.created_at),
       });
       if (!item.read_at) {
@@ -826,7 +861,9 @@ async function historyView() {
   async function load() {
     const list = (await rpc("zet_history", { p_offset: offset })) || [];
     offset += list.length;
-    for (const item of list) wrap.appendChild(miniCardElement(item.card));
+    for (const item of list) {
+      wrap.appendChild(miniCardElement(item.card, { expandable: true, favorite: true }));
+    }
     if (!list.length && offset === 0) {
       wrap.appendChild(el("div", "empty-box", "まだ気になったカードはないよ。"));
     }
@@ -860,7 +897,7 @@ async function favoritesView() {
         remove.type = "button";
         remove.addEventListener("click", () => { toggleFavorite(id); favoritesView(); });
         actions.appendChild(remove);
-        wrap.appendChild(miniCardElement(card, { actions }));
+        wrap.appendChild(miniCardElement(card, { actions, expandable: true }));
       }
     } catch { alive.push(id); }
   }
