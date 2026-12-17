@@ -185,6 +185,7 @@ const state = {
   tags: null,          // [{name, category}]
   prefs: { liked: [], disliked: [] },
   myCardsCache: null,
+  feedQueue: [],
 };
 const FAV_KEY = "zetapple-favorites";
 const ONBOARD_KEY = "zetapple-onboarded";
@@ -371,11 +372,13 @@ function miniCardElement(card, extra) {
 /* ---------------- 布教返しモーダル ---------------- */
 function closeModal() { clear(modalRoot); }
 async function maybeGiftModal(sourceCard, onDone) {
-  let mine = [];
-  try {
-    mine = (await rpc("zet_my_cards", { p_offset: 0 })) || [];
-    state.myCardsCache = mine;
-  } catch { mine = []; }
+  let mine = state.myCardsCache;
+  if (!mine) {
+    try {
+      mine = (await rpc("zet_my_cards", { p_offset: 0 })) || [];
+      state.myCardsCache = mine;
+    } catch { mine = []; }
+  }
   const approved = mine.filter((c) => c.status === "approved");
   if (!approved.length) { onDone(); return; }
 
@@ -599,6 +602,7 @@ async function setupView() {
         const p = editor.collect();
         await rpc("zet_preferences", { p_liked: p.liked, p_disliked: p.disliked });
         state.prefs = p;
+        state.feedQueue = [];
         localStorage.setItem(ONBOARD_KEY, "1");
         location.hash = "#/";
       } catch (e) { toast(e.message); save.disabled = false; }
@@ -617,10 +621,13 @@ async function setupView() {
 
 /* ---------------- スワイプホーム ---------------- */
 async function homeView() {
-  loadingView("カードを探してるよ…");
+  if (!state.feedQueue.length) loadingView("カードを探してるよ…");
   let card;
   try {
-    card = await rpc("zet_feed");
+    if (!state.feedQueue.length) {
+      state.feedQueue = (await rpc("zet_feed_batch", { p_limit: 20 })) || [];
+    }
+    card = state.feedQueue.shift() || null;
   } catch (e) { errorView(e.message, "#/"); return; }
   clear(appEl);
   if (!card) {
@@ -886,20 +893,24 @@ async function favoritesView() {
     wrap.appendChild(el("div", "empty-box", "まだお気に入りはないよ。カードの星ボタンで保存できるよ。"));
     return;
   }
-  const alive = [];
-  for (const id of ids) {
-    try {
-      const card = await rpc("zet_card", { p_id: id });
-      if (card) {
-        alive.push(id);
-        const actions = el("div", "mini-actions");
-        const remove = el("button", "btn btn-ghost btn-sm", "外す");
-        remove.type = "button";
-        remove.addEventListener("click", () => { toggleFavorite(id); favoritesView(); });
-        actions.appendChild(remove);
-        wrap.appendChild(miniCardElement(card, { actions, expandable: true }));
-      }
-    } catch { alive.push(id); }
+  let cards = null;
+  try {
+    cards = (await rpc("zet_cards", { p_ids: ids })) || [];
+  } catch { cards = null; }
+  if (!cards) {
+    wrap.appendChild(el("div", "empty-box", "読み込めなかったみたい。少し待って試してね。"));
+    return;
+  }
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const alive = ids.filter((id) => byId.has(id));
+  for (const id of alive) {
+    const card = byId.get(id);
+    const actions = el("div", "mini-actions");
+    const remove = el("button", "btn btn-ghost btn-sm", "外す");
+    remove.type = "button";
+    remove.addEventListener("click", () => { toggleFavorite(id); favoritesView(); });
+    actions.appendChild(remove);
+    wrap.appendChild(miniCardElement(card, { actions, expandable: true }));
   }
   setFavorites(alive);
   if (!alive.length) wrap.appendChild(el("div", "empty-box", "表示できるお気に入りはないみたい。"));
@@ -1161,6 +1172,7 @@ async function settingsView() {
         const p = editor.collect();
         await rpc("zet_preferences", { p_liked: p.liked, p_disliked: p.disliked });
         state.prefs = p;
+        state.feedQueue = [];
         toast("保存したよ");
       } catch (e) { toast(e.message); }
       save.disabled = false;
